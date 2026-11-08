@@ -34,7 +34,10 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionName = project.getVersionName()
-        versionCode = getVersionCode(versionName!!)
+        // Allow overriding the version code, e.g. to keep a self-built APK ahead of the
+        // Play Store release so the store does not offer an update for it
+        versionCode = findProperty("jellyfin.versionCode")?.toString()?.toIntOrNull()
+            ?: getVersionCode(versionName!!)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
