@@ -30,6 +30,7 @@ class MediaSourceResolver(private val apiClient: ApiClient) {
         deviceProfile: DeviceProfile? = null,
         maxStreamingBitrate: Int? = null,
         liveTvMaxStreamingBitrate: Int? = null,
+        userMaxStreamingBitrate: Int? = null,
         startTime: Duration? = null,
         audioStreamIndex: Int? = null,
         subtitleStreamIndex: Int? = null,
@@ -37,11 +38,12 @@ class MediaSourceResolver(private val apiClient: ApiClient) {
         enableDirectPlay: Boolean? = null,
         enableDirectStream: Boolean? = null,
     ): Result<RemoteJellyfinMediaSource> {
-        // Load the item first when a Live TV bitrate limit is configured, the item type decides
-        // whether the limit is applied to the playback request
-        val prefetchedItem = if (liveTvMaxStreamingBitrate != null) loadItem(itemId) else null
+        // The Live TV bitrate limit is only used as a default, an explicitly selected bitrate
+        // takes precedence. The item type decides whether the limit applies to the request.
+        val applyLiveTvBitrateLimit = liveTvMaxStreamingBitrate != null && userMaxStreamingBitrate == null
+        val prefetchedItem = if (applyLiveTvBitrateLimit) loadItem(itemId) else null
         val effectiveMaxStreamingBitrate = when {
-            prefetchedItem?.type?.let { type -> type in LIVE_TV_ITEM_TYPES } == true -> liveTvMaxStreamingBitrate
+            applyLiveTvBitrateLimit && prefetchedItem?.type?.let { type -> type in LIVE_TV_ITEM_TYPES } == true -> liveTvMaxStreamingBitrate
             else -> maxStreamingBitrate
         }
 

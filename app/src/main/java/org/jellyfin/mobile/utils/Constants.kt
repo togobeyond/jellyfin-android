@@ -48,7 +48,9 @@ object Constants {
     const val PREF_SUBTITLE_STYLE = "pref_subtitle_style"
     const val PREF_SUBTITLE_FONT = "pref_subtitle_font"
     const val PREF_LIVE_TV_MAX_BITRATE = "pref_live_tv_max_bitrate"
+    const val PREF_MAX_STREAMING_BITRATE = "pref_max_streaming_bitrate"
 
+    const val MAX_STREAMING_BITRATE_AUTO = "auto"
     const val LIVE_TV_MAX_BITRATE_AUTO = "auto"
     const val LIVE_TV_MAX_BITRATE_DEFAULT = "12000000"
 

@@ -389,6 +389,13 @@ class PlayerMenus(
     private fun buildQualityMenu(menu: Menu, maxStreamingBitrate: Int?, videoWidth: Int, videoHeight: Int) {
         menu.clear()
         val options = qualityOptionsProvider.getApplicableQualityOptions(videoWidth, videoHeight)
+
+        // Keep a selected bitrate visible even when it is not offered for this video's resolution,
+        // for example when it was selected while playing a higher resolution video
+        if (maxStreamingBitrate != null && options.none { option -> option.bitrate == maxStreamingBitrate }) {
+            menu.add(QUALITY_MENU_GROUP, maxStreamingBitrate, Menu.NONE, formatBitrate(maxStreamingBitrate.toDouble()))
+        }
+
         options.forEach { option ->
             val title = when (val bitrate = option.bitrate) {
                 0 -> context.getString(R.string.menu_item_auto)

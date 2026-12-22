@@ -143,6 +143,24 @@ class AppPreferences(context: Context) {
             }
         }
 
+    /**
+     * Maximum streaming bitrate selected by the user in the player, or null to use the default
+     * bitrate from the web client. Persists across playback sessions until changed.
+     */
+    var maxStreamingBitrate: Int?
+        get() = sharedPreferences
+            .getString(Constants.PREF_MAX_STREAMING_BITRATE, Constants.MAX_STREAMING_BITRATE_AUTO)
+            ?.takeUnless { value -> value == Constants.MAX_STREAMING_BITRATE_AUTO }
+            ?.toIntOrNull()
+        set(value) {
+            sharedPreferences.edit {
+                putString(
+                    Constants.PREF_MAX_STREAMING_BITRATE,
+                    value?.toString() ?: Constants.MAX_STREAMING_BITRATE_AUTO,
+                )
+            }
+        }
+
     var subtitleFont: String
         get() = sharedPreferences.getString(Constants.PREF_SUBTITLE_FONT, SubtitleFont.DEFAULT.value)!!
         set(value) {

@@ -60,6 +60,8 @@ class QueueManager(
     private var playbackRetries = 0
     private var lastPlaybackError = 0L
 
+    private var webPreferences: PlayerWebPreferences? = null
+
     private val _currentMediaSource: MutableLiveData<JellyfinMediaSource> = MutableLiveData()
     val currentMediaSource: LiveData<JellyfinMediaSource>
         get() = _currentMediaSource
@@ -75,6 +77,7 @@ class QueueManager(
     suspend fun initializePlaybackQueue(playOptions: PlayOptions, preferences: PlayerWebPreferences? = null): PlayerException? {
         currentQueue = playOptions.ids
         currentQueueIndex = playOptions.startIndex
+        webPreferences = preferences
         resetPlaybackFallback()
 
         val itemId = when {
@@ -82,15 +85,7 @@ class QueueManager(
             else -> playOptions.mediaSourceId?.toUUIDOrNull()
         } ?: return PlayerException.InvalidPlayOptions()
 
-        val maxStreamingBitrate = preferences?.let {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val endpoint by apiClient.systemApi.getEndpointInfo()
-                    if (endpoint.isInNetwork) it.maxStreamingBitrateLocal
-                    else it.maxStreamingBitrateRemote
-                }
-            }.getOrNull()
-        }
+        val maxStreamingBitrate = resolveMaxStreamingBitrate()
 
         when (playOptions.playFromDownloads) {
             true -> playOptions.mediaSourceId?.let {
@@ -172,6 +167,7 @@ class QueueManager(
             deviceProfile = deviceProfile,
             maxStreamingBitrate = maxStreamingBitrate,
             liveTvMaxStreamingBitrate = appPreferences.liveTvMaxBitrate,
+            userMaxStreamingBitrate = appPreferences.maxStreamingBitrate,
             startTime = startTime,
             audioStreamIndex = audioStreamIndex,
             subtitleStreamIndex = subtitleStreamIndex,
@@ -259,21 +255,44 @@ class QueueManager(
     }
 
     /**
+     * Determine the maximum streaming bitrate for new playback.
+     *
+     * The bitrate selected by the user in the player takes precedence over the defaults from the
+     * web client and persists until it is changed.
+     */
+    private suspend fun resolveMaxStreamingBitrate(): Int? = appPreferences.maxStreamingBitrate ?: webPreferences?.let {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val endpoint by apiClient.systemApi.getEndpointInfo()
+                if (endpoint.isInNetwork) it.maxStreamingBitrateLocal
+                else it.maxStreamingBitrateRemote
+            }
+        }.getOrNull()
+    }
+
+    /**
      * Change the maximum bitrate to the specified value.
      */
     suspend fun changeBitrate(bitrate: Int?): Boolean {
         val currentMediaSource = getCurrentMediaSourceOrNull() as? RemoteJellyfinMediaSource ?: return false
+
+        // Remember the selection so it is kept for subsequent playback
+        appPreferences.maxStreamingBitrate = bitrate
 
         // Bitrate didn't change, ignore
         if (currentMediaSource.maxStreamingBitrate == bitrate) return true
 
         val currentPlayState = viewModel.getStateAndPause() ?: return false
 
+        // Live streams have their own timeline, the position of the previous stream is not valid
+        // for the new one. Restart from the live edge instead.
+        val startTime = currentPlayState.position.takeUnless { currentMediaSource.sourceInfo.isInfiniteStream }
+
         return startRemotePlayback(
             itemId = currentMediaSource.itemId,
             mediaSourceId = currentMediaSource.id,
-            maxStreamingBitrate = bitrate,
-            startTime = currentPlayState.position,
+            maxStreamingBitrate = resolveMaxStreamingBitrate(),
+            startTime = startTime,
             audioStreamIndex = currentMediaSource.selectedAudioStreamIndex,
             subtitleStreamIndex = currentMediaSource.selectedSubtitleStreamIndex,
             playWhenReady = currentPlayState.playWhenReady,
